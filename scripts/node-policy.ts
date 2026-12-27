@@ -69,7 +69,7 @@ const readReleaseIndex = async (file: string | undefined): Promise<string> => {
     return readFileSync(file, "utf8");
   }
   try {
-    const response = await fetch(releaseIndexUrl, { signal: AbortSignal.timeout(60_000) });
+    const response = await fetch(releaseIndexUrl);
     if (!response.ok) {
       throw new Error(`status ${response.status}`);
     }
