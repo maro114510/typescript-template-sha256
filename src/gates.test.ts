@@ -97,7 +97,7 @@ const cases = [
     args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
     rejection: "ban-ts-comment",
   },
-  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate scans only src. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
+  // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate leaves out fixtures. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
   {
     gate: "dead-code",
     fixture: "fixtures/dead-code-failing/unused-dependency",
@@ -115,6 +115,12 @@ const cases = [
     fixture: "fixtures/dead-code-failing/unused-file",
     args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
     rejection: "Unused files",
+  },
+  {
+    gate: "dead-code",
+    fixture: "fixtures/dead-code-failing/unused-test",
+    args: (fixture: string) => `--directory ${fixture} -c ../../../knip.json`,
+    rejection: "tests/index.test.ts",
   },
   // The gate takes a workflow path as an argument, so a fixture workflow outside .github/workflows reaches it without a configuration of its own.
   {
