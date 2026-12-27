@@ -7,7 +7,7 @@ Read this page [on GitHub](https://github.com/maro114510/typescript-template/blo
 ## 1. Create the repository
 
 1. On the GitHub page of the template, choose **Use this template** and create your repository.
-2. Note the commit it came from. No later fix of the template reaches your repository, so you need this commit to see what changed since. To hear about fixes, choose **Watch** on the template.
+2. Note the commit it came from right away, because this command prints the newest commit of the template. No later fix reaches your repository, and with this commit you can compare. To hear about fixes, choose **Watch** on the template.
 
    ```bash
    git ls-remote https://github.com/maro114510/typescript-template HEAD
