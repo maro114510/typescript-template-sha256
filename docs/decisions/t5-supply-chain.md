@@ -65,7 +65,7 @@ No spike code is committed, as the Issue allows. The Spike scripts section lists
 
 ## Comparison
 
-The criteria come from the Issue and from earlier records: one owner per concern, no required check depends on a feature that the plan or the visibility of a repository can remove, the same result locally on Linux, macOS, and Windows and in CI on Linux and Windows [R3], a gate that a fixture can prove, an exception that carries a reason and, where the tool allows it, an expiry, and no more installed code than the duty needs [R1].
+The criteria come from the Issue and from earlier records: one owner per concern, no required check depends on a feature that the plan or the visibility of a repository can remove, the same result locally and in CI on Linux, macOS, and Windows [R3], a gate that a fixture can prove, an exception that carries a reason and, where the tool allows it, an expiry, and no more installed code than the duty needs [R1].
 
 ### Update bot
 
