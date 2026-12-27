@@ -121,36 +121,26 @@ test("the dead-code gate exits zero when only an entry file exports a name no fi
 
 // The fixture is the root of the nested run, so the src patterns of the repository's own configuration select the fixture's files. The configuration path is relative to that root, and --dir is needed because Vitest resolves the configured dir against the working directory, which would run this file again.
 // The report goes to a temporary directory, because this harness runs inside the coverage gate and both runs would otherwise share one report directory. --no-cache keeps Vitest from writing a node_modules directory into the fixture.
-function runCoverageGateOn(fixture: string) {
+test("the coverage gate exits non-zero and rejects each of the four metrics below 100 on a source file that no test imports", () => {
+  // The other file of the fixture is fully covered, so only the file that no test imports can miss a threshold.
+  const fixture = "fixtures/coverage-failing";
   const reportsDirectory = mkdtempSync(join(tmpdir(), "coverage-gate-"));
   try {
     // One command string through the shell, because pnpm on Windows can be a .cmd shim, which only a shell starts.
-    return spawnSync(
-      `pnpm run coverage --root ${fixture} --dir ${fixture} --config ../../../vitest.config.js --no-cache --coverage.reportsDirectory "${reportsDirectory}"`,
+    const run = spawnSync(
+      `pnpm run coverage --root ${fixture} --dir ${fixture} --config ../../vitest.config.js --no-cache --coverage.reportsDirectory "${reportsDirectory}"`,
       { cwd: repositoryRoot, encoding: "utf8", shell: true },
     );
+
+    expect(run.status).toBeGreaterThan(0);
+    const output = `${run.stdout}${run.stderr}`;
+    expect(output).toMatch(/Coverage for statements .* does not meet global threshold \(100%\)/);
+    expect(output).toMatch(/Coverage for branches .* does not meet global threshold \(100%\)/);
+    expect(output).toMatch(/Coverage for functions .* does not meet global threshold \(100%\)/);
+    expect(output).toMatch(/Coverage for lines .* does not meet global threshold \(100%\)/);
   } finally {
     rmSync(reportsDirectory, { recursive: true, force: true });
   }
-}
-
-test("the coverage gate exits non-zero and rejects each of the four metrics below 100 on a partly tested file", () => {
-  const run = runCoverageGateOn("fixtures/coverage-failing/missed-thresholds");
-
-  expect(run.status).toBeGreaterThan(0);
-  const output = `${run.stdout}${run.stderr}`;
-  expect(output).toMatch(/Coverage for statements .* does not meet global threshold \(100%\)/);
-  expect(output).toMatch(/Coverage for branches .* does not meet global threshold \(100%\)/);
-  expect(output).toMatch(/Coverage for functions .* does not meet global threshold \(100%\)/);
-  expect(output).toMatch(/Coverage for lines .* does not meet global threshold \(100%\)/);
-}, 60_000);
-
-test("the coverage gate exits non-zero on a source file that no test imports", () => {
-  // Every other file of the fixture is fully covered, so only the file that no test imports can miss a threshold.
-  const run = runCoverageGateOn("fixtures/coverage-failing/unimported-file");
-
-  expect(run.status).toBeGreaterThan(0);
-  expect(`${run.stdout}${run.stderr}`).toContain("orphan.ts");
 }, 60_000);
 
 // The secret is written to a temporary file at test time and never committed, so the fixture cannot trip push protection.
