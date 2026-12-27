@@ -64,9 +64,9 @@ Two more workflows run outside `CI`:
 | Workflow | When | What it does |
 |---|---|---|
 | `PR title` | A pull request is opened, edited, pushed to, or reopened | Rejects a title that does not follow Conventional Commits |
-| `Audit` | Every day on a schedule, never on a pull request | Runs `pnpm run audit-policy`, which fails on a `high` or `critical` advisory |
+| `Audit` | Every day on a schedule, never on a pull request | Runs `pnpm run audit-policy`, which fails on a `high` or `critical` advisory, and `pnpm run node-policy`, which fails on a newer security release of the pinned Node.js line |
 
-`Audit` reads npm dependencies only, so check the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
+`node-policy` sees only the releases that the nodejs.org release list marks as security releases. The list does not mark every one: 26.15.1 fixed the critical CVE-2026-143945 without the mark, so the check would not have reported a pin on 26.15.0. Keep checking the [Node.js security announcements](https://nodejs.org/en/blog/vulnerability) for a release that fixes the development Node.js.
 
 Name the pull request title in the Conventional Commits form, for example `feat: add the parser`. The release tool reads that type to pick the next version.
 
@@ -83,7 +83,8 @@ flowchart TD
   merged -- no --> pr["release PR opened or updated, CI runs on it"]
   merged -- yes --> draft["tag and draft release created"]
   draft --> pack["package job: build and pack once, record the checksum"]
-  pack --> pub["publish job: attach, compare, publish"]
+  pack --> wait["wait for the required reviewer, if one is set"]
+  wait --> pub["publish job: attach, compare, publish"]
   pub --> rel["immutable release"]
 ```
 
@@ -94,7 +95,14 @@ A template copies files, not settings, variables, or secrets, so do these once, 
 1. Create a GitHub App owned by you, with write access to contents, pull requests, and issues, and install it on this repository only.
 2. Store its client ID as the repository variable `RELEASE_APP_CLIENT_ID` and its private key as the repository secret `RELEASE_APP_PRIVATE_KEY`.
 3. Enable immutable releases in the repository settings. Do it before the first release, because it applies to later releases only.
-4. Set the repository variable `RELEASE_ENABLED` to `true`, last. Any other value leaves the pipeline off.
+4. Create an [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `release` in the repository settings, and add yourself under **Required reviewers**. Clear **Allow administrators to bypass configured protection rules**. If you are the only reviewer, leave **Prevent self-review** off, because it would keep you from approving a release you merged.
+5. Clear **Allow auto-merge** in the repository settings, so that a person merges every release pull request.
+6. Set the repository variable `RELEASE_ENABLED` to `true`, last. Any other value leaves the pipeline off.
+
+The approval in step 4 has limits:
+
+- A private repository on GitHub Free, Pro, or Team [cannot set a required reviewer](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers). There, and wherever step 4 is skipped, merging the release pull request publishes with no further step.
+- It does not stop anyone who has the owner's credentials, an AI agent included. They can approve the release or change any of these settings.
 
 Set the default squash commit title to the pull request title in the repository settings. The title check reads the pull request title and never a commit message, so a squash that takes a single commit's own message could land a commit that the release tool ignores.
 
@@ -103,12 +111,14 @@ Set the default squash commit title to the pull request title in the repository 
 1. Merge changes with Conventional Commits titles. Only `feat`, `fix`, `perf`, `revert`, and a breaking change of any type release anything.
 2. Wait for release-please to open or update the release pull request. It changes `package.json`, `CHANGELOG.md`, and `.release-please-manifest.json`.
 3. Let CI pass on the release pull request, review it, and merge it.
-4. The package job builds and packs once, and the publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
+4. The package job builds and packs once. When the publish job then waits for approval, open the workflow run, select **Review deployments**, and approve.
+5. The publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
 
 If the package or publish job fails while the release is still a draft, re-run the failed jobs of that run, except where the table says otherwise. Release-please does not report that release again, and the re-run finishes the existing draft.
 
 | Failure | What to do |
 |---|---|
+| Nobody approved within 30 days | GitHub fails the job, and the run is then too old to re-run. That release stays an unpublished draft |
 | `pnpm run check` fails in the package job | Re-run only when the cause was outside the code, such as a failed download. A re-run checks the same commit, so it cannot pass when the code is at fault, and that release stays an unpublished draft |
 | `Check that the tag points at the packaged commit` | Look at the tag before you re-run. The re-run passes only when the tag exists and points at the commit the package was built from |
 | `Check that the release is immutable` | The release is already published, so do not re-run. When its page does not show it as immutable, select **Enable release immutability** in the repository settings. This release stays mutable, and the setting affects later releases only |
@@ -127,4 +137,5 @@ If the package or publish job fails while the release is still a draft, re-run t
 | `check` passes and `check-min-node` fails | The code calls an API that Node.js 24.15.0 lacks | Use an API the minimum has |
 | `PR title` fails | The title does not follow Conventional Commits | Edit the title, for example `fix: handle an empty name` |
 | `Audit` fails | A `high` or `critical` advisory affects a dependency | Update the dependency. Only when no fix exists, add an entry with `id`, `reason`, and `until` to `audit-exceptions.json` |
+| `Audit` fails in `node-policy` | A newer security release of the pinned Node.js line exists, or the release list could not be read | Raise `devEngines.runtime` to the release that the message names or a newer one, then run `pnpm install`. When the list could not be read, run the job again |
 | A script behaves differently from CI | It ran on another Node.js than the pinned one | Run it through `pnpm run` or `pnpm exec` |
