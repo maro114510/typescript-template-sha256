@@ -34,6 +34,12 @@ const cases = [
     args: (fixture: string) => `-p ${fixture}/tsconfig.json`,
     rejection: "TS2322",
   },
+  {
+    gate: "typecheck",
+    fixture: "fixtures/types-failing",
+    args: (fixture: string) => `-p ${fixture}/tsconfig.json`,
+    rejection: "TS2344",
+  },
   // One fixture has an import and one has none, because node --check accepts a decorator in a TypeScript file with an import and rejects it in one without.
   {
     gate: "strip-types",
