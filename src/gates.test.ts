@@ -67,6 +67,36 @@ const cases = [
     args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
     rejection: "no-unsafe-assignment",
   },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/unawaited-return.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "return-await",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/object-in-string.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-base-to-string",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/sort-without-compare.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "require-array-sort-compare",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/lost-precision.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "no-loss-of-precision",
+  },
+  {
+    gate: "lint",
+    fixture: "fixtures/lint-failing/ts-ignore.ts",
+    args: (fixture: string) => `-c fixtures/lint-failing/config.json ${fixture}`,
+    rejection: "ban-ts-comment",
+  },
   // Each dead code fixture is a directory of its own with a package.json, because Knip reads the dependencies from the package.json of the directory it runs in, and the root gate scans only src. The fixture takes the root configuration with -c, a path relative to the fixture directory because Knip resolves it after --directory, so the harness exercises the configuration the gate uses.
   {
     gate: "dead-code",
@@ -119,6 +149,19 @@ test.each(cases)(
 
     expect(run.status).toBeGreaterThan(0);
     expect(`${run.stdout}${run.stderr}`).toContain(rejection);
+  },
+  60_000,
+);
+
+test.each(["await-outside-try.ts", "expect-error-with-reason.ts"])(
+  "the lint gate exits zero on the fixtures/lint-passing/%s fixture",
+  (file) => {
+    const run = spawnSync(
+      `pnpm run lint -c fixtures/lint-failing/config.json fixtures/lint-passing/${file}`,
+      { cwd: repositoryRoot, encoding: "utf8", shell: true },
+    );
+
+    expect(run.status).toBe(0);
   },
   60_000,
 );
