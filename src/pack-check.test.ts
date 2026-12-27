@@ -176,6 +176,11 @@ test.each([
     },
     complaint: "./package.json",
   },
+  {
+    name: "a package with neither exports nor a command",
+    change: { manifest: { exports: undefined } },
+    complaint: "needs an exports object or a bin",
+  },
 ])(
   "the pack check exits non-zero and reports the contract violation on $name",
   ({ change, complaint }) => {
@@ -363,6 +368,37 @@ test(
     expect(child).toBeGreaterThan(0);
     // The system reaps a killed process a moment after the signal.
     await expect.poll(() => isRunning(child)).toBe(false);
+  },
+  slow,
+);
+
+const working = packageWithCommands({ working: workingCommand });
+
+test.each([
+  { name: "exports and a command", manifest: working.manifest, command: "working" },
+  {
+    name: "a command and no exports",
+    manifest: { ...working.manifest, exports: undefined },
+    command: "working",
+  },
+  {
+    name: "a bin string, which names the command after the package",
+    manifest: { bin: "./dist/working.js", exports: undefined },
+    command: "fixture-lib",
+  },
+  {
+    name: "a bin string and a scoped name, whose scope the command leaves out",
+    manifest: { name: "@fixture/scoped", bin: "./dist/working.js", exports: undefined },
+    command: "scoped",
+  },
+])(
+  "the pack check exits zero and runs the command of a package with $name",
+  ({ manifest, command }) => {
+    const run = runPackCheckOn({ manifest, files: working.files });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(`The command ${command} ran with --help.`);
+    expect(run.stdout).toContain("Node.js v24.15.0");
   },
   slow,
 );
