@@ -57,7 +57,7 @@ CI runs on every pull request and on every push to `main`. The jobs of the `CI` 
 | `check` | Installs from the lockfile, runs `pnpm run check` on the pinned Node.js, and starts the built sample |
 | `check-min-node` | Runs `pnpm run check` on the Node.js minimum that consumers get, 24.15.0, so code that calls a newer API fails here |
 | `renovate-config` | Validates `renovate.json` in strict mode |
-| `package` | Builds and packs the tarball the way a release does, and runs `pack:check` on it |
+| `package` | Runs `pnpm run check`, packs the tarball the way a release does, and runs `pack:check` on it |
 
 Two more workflows run outside `CI`:
 
@@ -80,9 +80,9 @@ flowchart TD
   rp --> merged{"release PR merged"}
   merged -- no --> pr["release PR opened or updated, CI runs on it"]
   merged -- yes --> draft["tag and draft release created"]
-  draft --> pack["package job: build and pack once, record the checksum"]
-  pack --> pub["publish job: attach, compare, publish"]
-  pub --> rel["immutable release"]
+  draft --> pack["package job: run check, pack once, record the checksum"]
+  pack --> pub["publish job: attach, compare, check the tag, publish"]
+  pub --> rel["immutable release, confirmed after publishing"]
 ```
 
 ### Turn the pipeline on
@@ -101,9 +101,15 @@ Set the default squash commit title to the pull request title in the repository 
 1. Merge changes with Conventional Commits titles. Only `feat`, `fix`, `perf`, `revert`, and a breaking change of any type release anything.
 2. Wait for release-please to open or update the release pull request. It changes `package.json`, `CHANGELOG.md`, and `.release-please-manifest.json`.
 3. Let CI pass on the release pull request, review it, and merge it.
-4. The package job builds and packs once, and the publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
+4. The package job runs `pnpm run check` and packs once. The publish job attaches the tarball and its checksum to the draft, downloads them again to compare, checks that the tag points at the packaged commit, publishes the release, and checks that it is immutable.
 
-If the publish job fails after the draft exists, re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
+If the package or publish job fails while the release is still a draft, remove the cause, then re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
+
+| Failure | What to do |
+|---|---|
+| `pnpm run check` fails in the package job | Re-run only when the cause was outside the code, such as a failed download. A re-run checks the same commit, so it never picks up a later fix |
+| `Check that the tag points at the packaged commit` | Find out what created the tag. Re-run only once the tag points at the packaged commit the message names. When the message says the tag could not be read, re-run |
+| `Check that the release is immutable` | The release is already published, so do not re-run. When the release page does not show it as immutable, select **Enable release immutability** in the repository settings. This release stays mutable, and the setting affects later releases only |
 
 ## Troubleshooting
 
