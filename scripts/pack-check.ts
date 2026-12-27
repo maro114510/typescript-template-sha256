@@ -18,6 +18,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 type Manifest = {
   name: string;
   minimum: string;
+  // False for a package that has only commands, so there is nothing to import.
+  hasExports: boolean;
   // Each command mapped to the file that bin names for it.
   commands: Record<string, string>;
   // The range of @types/node the package declares for its consumers.
@@ -36,21 +38,40 @@ const declaredNodeTypes = (manifest: Record<string, unknown>): string | undefine
   return undefined;
 };
 
-const parseCommands = (bin: unknown): Record<string, string> => {
+// The name a package manager links: it drops a scope, and takes the package name when bin is a string.
+const parseCommands = (bin: unknown, packageName: string): Record<string, string> => {
   if (bin === undefined) {
     return {};
   }
-  if (!isRecord(bin)) {
-    throw new Error("bin in the packed package.json must be an object.");
+  const named = typeof bin === "string" ? { [packageName]: bin } : bin;
+  if (!isRecord(named)) {
+    throw new Error("bin in the packed package.json must be a string or an object.");
   }
   const commands: Record<string, string> = {};
-  for (const [command, file] of Object.entries(bin)) {
+  for (const [command, file] of Object.entries(named)) {
     if (typeof file !== "string") {
       throw new Error(`bin in the packed package.json must name a file for ${command}.`);
     }
-    commands[command] = file;
+    commands[command.replace(/^@[^/]*\//, "")] = file;
   }
   return commands;
+};
+
+const checkExports = (exports: unknown): void => {
+  if (!isRecord(exports)) {
+    throw new Error("The packed package.json needs an exports object or a bin.");
+  }
+  const allowed = [".", "./package.json"];
+  const unexpected = Object.keys(exports).filter((path) => !allowed.includes(path));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `The packed package.json exports unexpected subpaths: ${unexpected.join(", ")}.`,
+    );
+  }
+  const missing = allowed.filter((path) => !Object.hasOwn(exports, path));
+  if (missing.length > 0) {
+    throw new Error(`The packed package.json is missing required exports: ${missing.join(", ")}.`);
+  }
 };
 
 const parseManifest = (json: string): Manifest => {
@@ -72,25 +93,16 @@ const parseManifest = (json: string): Manifest => {
     );
   }
 
-  const exports = manifest["exports"];
-  if (!isRecord(exports)) {
-    throw new Error("The packed package.json needs an exports object.");
-  }
-  const allowed = [".", "./package.json"];
-  const unexpected = Object.keys(exports).filter((path) => !allowed.includes(path));
-  if (unexpected.length > 0) {
-    throw new Error(
-      `The packed package.json exports unexpected subpaths: ${unexpected.join(", ")}.`,
-    );
-  }
-  const missing = allowed.filter((path) => !Object.hasOwn(exports, path));
-  if (missing.length > 0) {
-    throw new Error(`The packed package.json is missing required exports: ${missing.join(", ")}.`);
+  const commands = parseCommands(manifest["bin"], name);
+  const hasExports = manifest["exports"] !== undefined || Object.keys(commands).length === 0;
+  if (hasExports) {
+    checkExports(manifest["exports"]);
   }
   return {
     name,
     minimum,
-    commands: parseCommands(manifest["bin"]),
+    hasExports,
+    commands,
     nodeTypes: declaredNodeTypes(manifest),
   };
 };
@@ -281,7 +293,7 @@ const checkCommands = async (consumer: string, { name, commands }: Manifest): Pr
 };
 
 const checkConsumer = async (consumer: string, manifest: Manifest): Promise<void> => {
-  const { name, minimum } = manifest;
+  const { name, minimum, hasExports } = manifest;
   // The setting is forced because a job that tests the minimum sets it to ignore for its own scripts, which would run this check's consumer on the wrong Node.js.
   const env = { ...process.env, pnpm_config_runtime_on_fail: "download" };
   // A frozen install would fail on a project that has no lockfile yet.
@@ -298,7 +310,12 @@ const checkConsumer = async (consumer: string, manifest: Manifest): Promise<void
     );
   }
 
+  console.log(`The consumer runs on Node.js v${minimum}.`);
+
   await checkCommands(consumer, manifest);
+  if (!hasExports) {
+    return;
+  }
 
   console.log(succeeded("Importing the package", runFile(node, ["import.mjs"], consumer)).trim());
   const required = runFile(node, ["require.cjs"], consumer);
@@ -307,7 +324,6 @@ const checkConsumer = async (consumer: string, manifest: Manifest): Promise<void
   if (required.stderr !== "") {
     throw new Error(`Requiring ${name} printed to stderr.\n${required.stderr}`);
   }
-  console.log(`The consumer ran on Node.js v${minimum}.`);
 
   // The compiler is the repository's own, run from here, so that the consumer holds no development tool.
   const tsc = fileURLToPath(new URL("bin/tsc", import.meta.resolve("typescript/package.json")));
