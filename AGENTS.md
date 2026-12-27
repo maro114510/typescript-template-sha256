@@ -16,7 +16,7 @@ Change only what the task requires. Leave adjacent code, comments, and formattin
 
 - Keep one tool per duty. Never add a second tool for a duty, or a rule that reports a defect another gate already reports.
 - Keep importing `src/index.ts` free of side effects.
-- Keep a source file that `vitest.config.js` excludes from coverage to passing its input, such as the arguments, to a measured file and printing the result. A function or a branch goes in a measured file.
+- Keep a source file that `vitest.config.js` excludes from coverage to passing its input, such as the arguments, to a measured file, and printing the result or starting to listen. A function or a branch goes in a measured file.
 - Keep this file the only agent instruction file. Never add a `CLAUDE.md` or another file for one tool.
 
 The [development guide](docs/development.md#changing-scripts-and-versions) has the rules for changing a script or a version.

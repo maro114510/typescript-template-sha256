@@ -17,7 +17,7 @@ It adds no framework, database, Docker, or monorepo layout, does not publish to 
 | Part | What holds | What does not |
 |---|---|---|
 | One command, `pnpm run check` | It runs every gate, locally and in CI | A red check blocks no merge until you add a branch ruleset, which a private repository on a free plan cannot have |
-| Gates that are tested | For each gate, tests in this repository show that it rejects at least one representative violation | They do not show that it rejects every violation |
+| Gates that are tested | For each gate except `build`, tests in this repository show that it rejects at least one representative violation | They do not show that it rejects every violation |
 | Workflow check | zizmor rejects the insecure patterns it knows, such as an unpinned action | It does not find every broken workflow |
 | Secret check | secretlint rejects the secret formats it knows | It does not find every secret |
 | Supply chain policy | Exact versions, reviewed install scripts, a 3 day minimum release age, a daily audit, and Dependabot | |
