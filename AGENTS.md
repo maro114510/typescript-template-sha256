@@ -15,7 +15,7 @@ Change only what the task requires. Leave adjacent code, comments, and formattin
 ## Tools and code
 
 - Keep one tool per duty. Never add a second tool for a duty, or a rule that reports a defect another gate already reports.
-- Keep importing `src/index.ts` free of side effects, and name each public path in `exports` without a pattern.
+- Keep importing `src/index.ts` free of side effects.
 - Keep `src/main.ts` to calling the library with fixed input and printing the result. Coverage excludes it, so a function or a branch goes in a measured file.
 - Keep this file the only agent instruction file. Never add a `CLAUDE.md` or another file for one tool.
 
@@ -53,6 +53,7 @@ The [development guide](docs/development.md#changing-scripts-and-versions) has t
 - Never weaken the permissions of a workflow. Keep `contents: read` at the top, and give a job more only when it needs it, naming the one permission and not `write-all`.
 - Pin every action to a full commit SHA with its version in a comment, and set `persist-credentials: false` on checkout.
 - Never put untrusted input such as a pull request title into a `run` step through `${{ }}`. Pass it through `env`.
+- Never release with a personal access token. The release jobs use the token of the GitHub App.
 - Never skip or disable the `workflows` gate to make a change pass.
 
 ## Never

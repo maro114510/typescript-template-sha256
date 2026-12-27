@@ -31,7 +31,8 @@ Rules for a version:
 | Every dev dependency | Pin it exactly, with no range |
 | `vitest` and `@vitest/coverage-v8`, `oxlint` and `oxlint-tsgolint` | Move each pair together |
 | Development Node.js in `devEngines.runtime` | Stay on the newest Active LTS line |
-| Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, and its limit in `renovate.json` together |
+| Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, its limit in `renovate.json`, and every mention of the old version together |
+| A version in `minimumReleaseAgeExclude` | Only the repository owner allows it, and only to fix a `high` or `critical` advisory. Drop the entry in the next dependency pull request after the version is 3 days old |
 | zizmor in `scripts/workflows.ts` | Renovate does not update it. Raise the version and every digest by hand |
 
 A person reviews every Renovate pull request. Never turn on automatic merging in `renovate.json`.
@@ -104,8 +105,6 @@ Set the default squash commit title to the pull request title in the repository 
 4. The package job builds and packs once, and the publish job attaches the tarball and its checksum to the draft, downloads them again to compare, and then publishes the release.
 
 If the publish job fails after the draft exists, re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
-
-Below 1.0.0, a breaking change raises the minor version. To release 1.0.0, merge a commit whose message has the footer `Release-As: 1.0.0`.
 
 ## Troubleshooting
 
