@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -243,6 +251,34 @@ test("the workflows gate exits zero on a pinned workflow whose job sets least pr
   });
 
   expect(run.status).toBe(0);
+}, 60_000);
+
+// The gate runs without an argument in a temporary repository, because only then does it choose the files itself. The installed modules are linked, so the run shares the cached zizmor archive.
+test("the workflows gate exits non-zero on a tracked composite action that uses an unpinned action", () => {
+  const repository = mkdtempSync(join(tmpdir(), "workflows-gate-"));
+  try {
+    for (const [source, target] of [
+      ["scripts/workflows.ts", "scripts"],
+      ["fixtures/workflows-passing/least-privilege.yml", ".github/workflows"],
+      ["fixtures/workflows-failing/composite-action/action.yml", ".github/actions/sample"],
+    ] as const) {
+      mkdirSync(join(repository, target), { recursive: true });
+      copyFileSync(join(repositoryRoot, source), join(repository, target, basename(source)));
+    }
+    symlinkSync(join(repositoryRoot, "node_modules"), join(repository, "node_modules"), "junction");
+    spawnSync("git", ["init"], { cwd: repository });
+    spawnSync("git", ["add", ".github"], { cwd: repository });
+
+    const run = spawnSync(process.execPath, ["scripts/workflows.ts"], {
+      cwd: repository,
+      encoding: "utf8",
+    });
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(`${run.stdout}${run.stderr}`).toContain("unpinned-uses");
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
+  }
 }, 60_000);
 
 const highAdvisory = join(repositoryRoot, "fixtures/audit-failing/high-advisory.json");
