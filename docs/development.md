@@ -16,6 +16,26 @@ Every caller, a developer, CI, the hook, or an agent, runs a script with `pnpm r
 
 `check` stops at the first failing gate. Fix that gate, then run `check` again. Every script and its guarantee is in the [README](../README.md#commands).
 
+## Changing scripts and versions
+
+Rules for a script in `package.json`:
+
+- Use no shell syntax beyond `&&` and quoted arguments, because scripts also run under `cmd.exe` on Windows. Put anything more in a Node.js file under `scripts`.
+- Never name a script `install`, `prepare`, or `pre` or `post` followed by another script's name, because pnpm runs it without being asked.
+- Never let a gate in `check` change a tracked file. A fixing mode gets its own script, as `format` does.
+
+Rules for a version:
+
+| Version | Rule |
+|---|---|
+| Every dev dependency | Pin it exactly, with no range |
+| `vitest` and `@vitest/coverage-v8`, `oxlint` and `oxlint-tsgolint` | Move each pair together |
+| Development Node.js in `devEngines.runtime` | Stay on the newest Active LTS line |
+| Consumer minimum Node.js | Raise it only in a major version. Change `engines.node`, `NODE_MIN` in `.github/workflows/ci.yml`, `@types/node`, and its limit in `renovate.json` together |
+| zizmor in `scripts/workflows.ts` | Renovate does not update it. Raise the version and every digest by hand |
+
+A person reviews every Renovate pull request. Never turn on automatic merging in `renovate.json`.
+
 ## Hooks
 
 The pre-commit hook is opt-in, and the [README](../README.md#pre-commit-hook) gives the one command that installs it.
@@ -85,6 +105,8 @@ Set the default squash commit title to the pull request title in the repository 
 
 If the publish job fails after the draft exists, re-run the failed jobs of that run. Release-please does not report that release again, and the re-run finishes the existing draft.
 
+Below 1.0.0, a breaking change raises the minor version. To release 1.0.0, merge a commit whose message has the footer `Release-As: 1.0.0`.
+
 ## Troubleshooting
 
 | What you see | Cause | What to do |
@@ -100,5 +122,3 @@ If the publish job fails after the draft exists, re-run the failed jobs of that 
 | `PR title` fails | The title does not follow Conventional Commits | Edit the title, for example `fix: handle an empty name` |
 | `Audit` fails | A `high` or `critical` advisory affects a dependency | Update the dependency. Only when no fix exists, add an entry with `id`, `reason`, and `until` to `audit-exceptions.json` |
 | A script behaves differently from CI | It ran on another Node.js than the pinned one | Run it through `pnpm run` or `pnpm exec` |
-
-The decision records in [`docs/decisions`](decisions/) explain why each rule exists and when it would change.
