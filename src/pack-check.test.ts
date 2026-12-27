@@ -291,3 +291,78 @@ test(
   },
   slow,
 );
+
+const packageWithCommands = (commands: Record<string, string>): Required<Change> => {
+  const files: Record<string, string> = {};
+  const bin: Record<string, string> = {};
+  for (const [command, code] of Object.entries(commands)) {
+    files[`src/${command}.ts`] = "export {};\n";
+    files[`dist/${command}.js`] = code;
+    files[`dist/${command}.d.ts`] = "export {};\n";
+    bin[command] = `./dist/${command}.js`;
+  }
+  return { manifest: { bin }, files };
+};
+
+// It exits with an error on any other arguments, so a check that leaves out --help fails.
+const workingCommand =
+  '#!/usr/bin/env node\nprocess.exitCode = process.argv.slice(2).join(" ") === "--help" ? 0 : 9;\n';
+
+test.each([
+  {
+    name: "has no #! line",
+    code: 'console.log("usage");\n',
+    complaint: "dist/broken.js, the command broken, must start with a #! line",
+  },
+  {
+    name: "exits with an error",
+    code: '#!/usr/bin/env node\nconsole.error("option table is empty");\nprocess.exitCode = 3;\n',
+    complaint: "Running broken --help failed with status 3.\noption table is empty",
+  },
+  {
+    name: "does not end",
+    code: "#!/usr/bin/env node\nsetInterval(() => {}, 1000);\n",
+    complaint: "Running broken --help did not end within 10 seconds",
+  },
+])(
+  "the pack check exits non-zero and reports the cause when the second command of a package $name",
+  ({ code, complaint }) => {
+    const run = runPackCheckOn(packageWithCommands({ working: workingCommand, broken: code }));
+
+    expect(run.status).toBeGreaterThan(0);
+    expect(run.stdout).toContain("The command working ran with --help.");
+    expect(`${run.stdout}${run.stderr}`).toContain(complaint);
+  },
+  slow,
+);
+
+const isRunning = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test(
+  "the pack check leaves no process behind when a command that does not end has started a child",
+  async () => {
+    const startsEndlessChild = [
+      "#!/usr/bin/env node",
+      'import { spawn } from "node:child_process";',
+      'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });',
+      "console.log(`child ${child.pid}`);",
+      "",
+    ].join("\n");
+
+    const run = runPackCheckOn(packageWithCommands({ endless: startsEndlessChild }));
+
+    expect(run.status).toBeGreaterThan(0);
+    const child = Number(/child (\d+)/.exec(run.stderr)?.[1]);
+    expect(child).toBeGreaterThan(0);
+    // The system reaps a killed process a moment after the signal.
+    await expect.poll(() => isRunning(child)).toBe(false);
+  },
+  slow,
+);
