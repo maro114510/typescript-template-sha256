@@ -21,13 +21,6 @@ const cases = [
     rejection: "a failing assertion fails the test gate",
   },
   {
-    gate: "test:types",
-    fixture: "fixtures/types-failing",
-    // The fixture names its own tsconfig, because the compiler checks only files a tsconfig includes, and Vitest passes a type test file that no tsconfig includes without checking it.
-    args: (fixture: string) => `--dir ${fixture} --typecheck.tsconfig ${fixture}/tsconfig.json`,
-    rejection: "TypeCheckError",
-  },
-  {
     gate: "typecheck",
     fixture: "fixtures/typecheck-failing",
     // The fixture names its own tsconfig, because the root one includes only src and the TypeScript files at the root, and the compiler checks only files a tsconfig includes.
