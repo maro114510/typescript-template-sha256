@@ -15,6 +15,15 @@ updates:
       - dependency-name: "@types/node"
         versions: [">=25"]
     groups:
+      # Each pair moves together, major updates included.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      oxlint:
+        patterns:
+          - "oxlint"
+          - "oxlint-tsgolint"
       development-tools:
         dependency-type: "development"
         update-types:
